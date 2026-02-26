@@ -1,0 +1,63 @@
+version: '3.8'
+
+services:
+  mysql:
+    image: mysql:8.0
+    container_name: text-to-sql-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: text_to_sql_db
+      MYSQL_USER: texttosql
+      MYSQL_PASSWORD: texttosql
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./setup_database.sql:/docker-entrypoint-initdb.d/setup.sql
+    command: --default-authentication-plugin=mysql_native_password
+    networks:
+      - text-to-sql-network
+
+  redis:
+    image: redis:6-alpine
+    container_name: text-to-sql-redis
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+    networks:
+      - text-to-sql-network
+
+  app:
+    build: .
+    container_name: text-to-sql-app
+    ports:
+      - "8000:8000"
+    environment:
+      - MYSQL_HOST=mysql
+      - MYSQL_PORT=3306
+      - MYSQL_USER=texttosql
+      - MYSQL_PASSWORD=texttosql
+      - MYSQL_DATABASE=text_to_sql_db
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - FASTAPI_HOST=0.0.0.0
+      - FASTAPI_PORT=8000
+    volumes:
+      - ./logs:/app/logs
+      - ./data:/app/data
+      - ./models:/app/models
+    depends_on:
+      - mysql
+      - redis
+    networks:
+      - text-to-sql-network
+    restart: unless-stopped
+
+volumes:
+  mysql_data:
+  redis_data:
+
+networks:
+  text-to-sql-network:
+    driver: bridge
